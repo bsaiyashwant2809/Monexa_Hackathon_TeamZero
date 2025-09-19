@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CFO Helper Agent</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+</head>
+<body>
+    <div class="dashboard-container">
+        <aside class="sidebar">
+            <div class="logo">
+                📊 CFO Helper
+            </div>
+            <nav class="nav-menu">
+                <ul>
+                    <li class="nav-item active">
+                        <span class="icon">🏠</span> Dashboard
+                    </li>
+                    <li class="nav-item">
+                        <span class="icon">💼</span> Budget Scenarios
+                    </li>
+                    <li class="nav-item">
+                        <span class="icon">📈</span> Reports
+                    </li>
+                    <li class="nav-item">
+                        <span class="icon">⚙️</span> Settings
+                    </li>
+                </ul>
+            </nav>
+            <div class="sidebar-footer">
+                <p>Scenarios: <strong id="scenarios-count">{{ usage.scenarios_tested }}</strong></p>
+                <p>Reports: <strong id="reports-count">{{ usage.reports_exported }}</strong></p>
+                <button id="export-btn" disabled>Export Report</button>
+            </div>
+        </aside>
+
+        <div class="main-content">
+            <header class="top-header">
+                <div class="header-title">
+                    <h1>CFO Helper Dashboard</h1>
+                    <p>Simulate financial outcomes for your business</p>
+                </div>
+                <div class="header-actions">
+                    <span>Last updated: </span><span id="last-updated">2023-01-01 12:00 PM</span>
+                    <button class="refresh-btn">🔄 Refresh</button>
+                </div>
+            </header>
+
+            <div class="content-grid">
+                <div class="card controls-card">
+                    <h2>"What If" Scenarios</h2>
+                    
+                    <div class="slider-group">
+                        <label for="hires">Hire More Engineers: <span id="hires-value">0</span></label>
+                        <input type="range" id="hires" min="0" max="10" value="0">
+                    </div>
+                    
+                    <div class="slider-group">
+                        <label for="marketing">Extra Marketing Spend (₹): <span id="marketing-value">0</span></label>
+                        <input type="range" id="marketing" min="0" max="100000" step="5000" value="0">
+                    </div>
+                    
+                    <div class="slider-group">
+                        <label for="price-increase">Product Price Increase (%): <span id="price-increase-value">0</span>%</label>
+                        <input type="range" id="price-increase" min="0" max="50" step="1" value="0">
+                    </div>
+
+                    <button id="simulate-btn" class="primary-btn">Simulate Scenario</button>
+                </div>
+
+                <div class="card forecast-card">
+                    <h2>Forecast Outcome</h2>
+                    <div id="forecast-text">
+                        <p class="placeholder-text">Adjust controls and click "Simulate" to see your forecast.</p>
+                    </div>
+                    <div class="chart-container">
+                        <img id="forecast-chart" src="" alt="Financial chart will appear here.">
+                    </div>
+                </div>
+
+                <div class="card summary-card">
+                    <h2>Key Metrics Summary</h2>
+                    <div class="summary-item">
+                        <span>Current Cash:</span>
+                        <span class="value">₹ 3,000,000</span>
+                    </div>
+                    <div class="summary-item">
+                        <span>Monthly Revenue:</span>
+                        <span class="value">₹ 500,000</span>
+                    </div>
+                    <div class="summary-item">
+                        <span>Monthly Expenses:</span>
+                        <span class="value">₹ 400,000</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // DOM Elements
+        const hireSlider = document.getElementById('hires');
+        const marketingSlider = document.getElementById('marketing');
+        const priceSlider = document.getElementById('price-increase');
+
+        const hireValue = document.getElementById('hires-value');
+        const marketingValue = document.getElementById('marketing-value');
+        const priceValue = document.getElementById('price-increase-value');
+
+        const simulateBtn = document.getElementById('simulate-btn');
+        const exportBtn = document.getElementById('export-btn');
+
+        const forecastTextDiv = document.getElementById('forecast-text');
+        const forecastChartImg = document.getElementById('forecast-chart');
+        const scenariosCountSpan = document.getElementById('scenarios-count');
+        const reportsCountSpan = document.getElementById('reports-count');
+        const lastUpdatedSpan = document.getElementById('last-updated');
+        
+        // Store the last successful forecast to export it
+        let lastForecastData = null;
+
+        // Function to format currency
+        function formatCurrency(amount) {
+            return `₹ ${parseInt(amount).toLocaleString('en-IN')}`;
+        }
+
+        // Update slider value displays on input
+        hireSlider.addEventListener('input', () => hireValue.textContent = hireSlider.value);
+        marketingSlider.addEventListener('input', () => marketingValue.textContent = formatCurrency(marketingSlider.value));
+        priceSlider.addEventListener('input', () => priceValue.textContent = priceSlider.value);
+
+        // --- Simulate Button Logic ---
+        simulateBtn.addEventListener('click', async () => {
+            const scenarioData = {
+                hires: hireSlider.value,
+                marketing: marketingSlider.value,
+                priceIncrease: priceSlider.value
+            };
+
+            simulateBtn.textContent = 'Simulating...';
+            simulateBtn.disabled = true;
+
+            const response = await fetch('/simulate', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(scenarioData)
+            });
+            
+            const result = await response.json();
+            
+            // Update forecast text
+            const forecast = result.forecast;
+            forecastTextDiv.innerHTML = `
+                <p><strong>Projected Runway:</strong> <span class="${forecast.runway_months === 'Infinite (Profitable)' || parseFloat(forecast.runway_months) > 6 ? 'positive' : 'negative'}">${forecast.runway_months} months</span></p>
+                <p><strong>New Monthly Net:</strong> <span class="${forecast.monthly_net >= 0 ? 'positive' : 'negative'}">${formatCurrency(forecast.monthly_net)}</span></p>
+                <p><strong>Details:</strong> <br>Revenue (${formatCurrency(forecast.new_revenue)}) - Expenses (${formatCurrency(forecast.new_expenses)})</p>
+            `;
+            forecastTextDiv.querySelector('.placeholder-text')?.remove(); // Remove placeholder if it exists
+
+            // Update chart
+            forecastChartImg.src = result.chart;
+            forecastChartImg.style.display = 'block';
+
+            // Update usage counters
+            scenariosCountSpan.textContent = result.usage.scenarios_tested;
+            reportsCountSpan.textContent = result.usage.reports_exported;
+
+            // Update last updated timestamp
+            lastUpdatedSpan.textContent = new Date().toLocaleString();
+
+            // Store data for export and enable the export button
+            lastForecastData = { inputs: scenarioData, forecast: forecast };
+            exportBtn.disabled = false;
+
+            simulateBtn.textContent = 'Simulate Scenario';
+            simulateBtn.disabled = false;
+        });
+
+        // --- Export Button Logic ---
+        exportBtn.addEventListener('click', async () => {
+            if (!lastForecastData) return;
+
+            exportBtn.textContent = 'Exporting...';
+            exportBtn.disabled = true;
+
+            const response = await fetch('/export', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(lastForecastData)
+            });
+
+            const result = await response.json();
+            
+            // For a real app, you might download a PDF/CSV. For now, alert.
+            alert("--- Report Generated ---\n\nCopy the text below:\n\n" + result.report);
+
+            // Update report export counter
+            reportsCountSpan.textContent = result.usage.reports_exported;
+            exportBtn.textContent = 'Export Report';
+            exportBtn.disabled = false; // Re-enable after export
+        });
+
+        // Initial update for last updated
+        document.addEventListener('DOMContentLoaded', () => {
+            lastUpdatedSpan.textContent = new Date().toLocaleString();
+            // Trigger initial chart load if there's default data (optional)
+            // simulateBtn.click(); // Uncomment to run simulation on page load
+        });
+    </script>
+</body>
+</html>
